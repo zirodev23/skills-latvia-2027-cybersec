@@ -1,0 +1,10 @@
+[Unit]
+Description=Skills monitoring panel (legacy)
+After=network.target
+
+[Service]
+ExecStart=/usr/bin/python3 -m http.server 9090 --bind 0.0.0.0 --directory /srv/skills/panel
+Restart=always
+
+[Install]
+WantedBy=multi-user.target

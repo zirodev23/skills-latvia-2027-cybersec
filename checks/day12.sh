@@ -1,0 +1,2 @@
+source "$(dirname "$0")/lib.sh"; source "$(dirname "$0")/parts.sh"
+ssh_part; total

@@ -1,0 +1,35 @@
+# Skills Latvia 2027 cyber security practice lab. Everything binds to 127.0.0.1 only.
+name: skillslab
+networks:
+  lab:
+    ipam:
+      config: [{ subnet: 10.54.0.0/24 }]
+services:
+  server:            # "company system" (Tasks 1 and 2)
+    build: ./server
+    image: skillslab-server
+    hostname: skills-srv
+    privileged: true   # needed for systemd + ufw inside the container (own network namespace only)
+    tmpfs: [/run, /run/lock, /tmp]
+    networks: { lab: { ipv4_address: 10.54.0.10 } }
+  client:            # your workstation
+    build: ./client
+    image: skillslab-client
+    hostname: candidate-pc
+    init: true        # stops at once, so resets are fast
+    extra_hosts: ["skills.test:10.54.0.10", "target.test:10.54.0.30"]
+    volumes: ["../templates:/home/candidate/templates:ro"]
+    networks: { lab: { ipv4_address: 10.54.0.20 } }
+  office:            # another office PC: use it for NEGATIVE tests (what must be blocked)
+    image: skillslab-client
+    hostname: office-pc
+    init: true        # stops at once, so resets are fast
+    extra_hosts: ["skills.test:10.54.0.10", "target.test:10.54.0.30"]
+    networks: { lab: { ipv4_address: 10.54.0.21 } }
+    depends_on: [client]
+  target:            # Root-Me style black-box HTTP target (Task 3)
+    build: ./target
+    image: skillslab-target
+    init: true
+    ports: ["127.0.0.1:8080:8080"]
+    networks: { lab: { ipv4_address: 10.54.0.30 } }

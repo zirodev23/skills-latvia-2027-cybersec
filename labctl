@@ -1,0 +1,58 @@
+#!/bin/bash
+# Skills Latvia 2027 practice lab controller. Run from anywhere.
+set -euo pipefail
+ROOT="$(cd "$(dirname "$(readlink -f "$0")")" && pwd)"
+DC=(docker compose -f "$ROOT/lab/compose.yml")
+
+wait_server() {
+  for _ in $(seq 1 40); do
+    s=$("${DC[@]}" exec -T server systemctl is-system-running 2>/dev/null || true)
+    [[ $s == running || $s == degraded ]] && return 0; sleep 1
+  done; echo "server did not finish booting" >&2; return 1
+}
+seed_client() {
+  "${DC[@]}" exec -T server cat /usr/local/share/lab/skills.crt \
+    | "${DC[@]}" exec -T client bash -c 'cat > ~/skills.crt'
+}
+reset() {
+  local log
+  log=$("${DC[@]}" up -d --force-recreate server client office target 2>&1) || { echo "$log" >&2; return 1; }
+  wait_server; seed_client
+}
+pad() { printf '%02d' "$((10#$1))"; }
+
+case "${1:-help}" in
+  up)      "${DC[@]}" up -d --build; wait_server; seed_client; echo "Lab is up. Next: ./labctl day 01" ;;
+  down)    "${DC[@]}" down ;;
+  reset)   reset; echo "Server and client are back to the baseline." ;;
+  day)     d=$(pad "${2:?day number}")
+           compgen -G "$ROOT/exercises/day$d-*.md" >/dev/null || { echo "no such day: $2 (use 1-21)" >&2; exit 1; }
+           reset
+           if [[ -f $ROOT/scenarios/day$d.sh ]]; then
+             "${DC[@]}" exec -T server bash -s < "$ROOT/scenarios/day$d.sh"
+           fi
+           echo "Day $d ready. Instructions: $(ls "$ROOT"/exercises/day$d-*.md)" ;;
+  drill)   reset; "${DC[@]}" exec -T server bash -s < "$ROOT/scenarios/drill.sh" ;;
+  answer)  "${DC[@]}" exec -T server cat /root/drill-answers.txt ;;
+  client)  "${DC[@]}" exec -it client bash -l ;;
+  office)  "${DC[@]}" exec -it office bash -l ;;
+  server)  "${DC[@]}" exec -it -u candidate -w /home/candidate server bash -l ;;
+  check)   d=$(pad "${2:?day number}"); f="$ROOT/checks/day$d.sh"
+           [[ -f $f ]] || { echo "Day $d has no automatic check - compare with your notes."; exit 0; }
+           DC="${DC[*]}" bash "$f" ;;
+  flag)    h=$(printf '%s' "${2:?flag}" | sha256sum | cut -d' ' -f1)
+           if grep -q "$h" "$ROOT/checks/flags.sha256"; then echo "CORRECT: $(grep "$h" "$ROOT/checks/flags.sha256" | cut -d' ' -f2)"; else echo "wrong flag"; fi ;;
+  *) cat <<H
+usage: ./labctl up | down | reset | day N | client | server | check N | flag 'FLAG{...}'
+  up        build and start the lab (first time ~3 min)
+  day N     reset to a clean state and prepare day N
+  client    shell on your workstation (10.54.0.20)  - nmap, curl, ssh, scp
+  office    shell on another office PC (10.54.0.21) - for negative tests
+  server    shell on the company server (10.54.0.10) as candidate (has sudo)
+  drill     random repetition drill (new each time, 15-20 min) - questions in ~/DRILL.txt on the server
+  answer    show the drill answers
+  check N   automatic scoring for hardening days
+  flag F    check a Task 3 flag
+  Browser for Task 3: http://127.0.0.1:8080/
+H
+esac

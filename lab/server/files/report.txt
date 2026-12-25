@@ -1,0 +1,4 @@
+SKILLS LTD - Q4 internal report (CONFIDENTIAL)
+Revenue: 1 240 000 EUR
+Planned layoffs: 3 positions in logistics, announce 2027-02-01
+Flag for exercises: FLAG{report_was_readable}

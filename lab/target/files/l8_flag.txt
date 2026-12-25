@@ -1,0 +1,1 @@
+FLAG{l8_command_injection}

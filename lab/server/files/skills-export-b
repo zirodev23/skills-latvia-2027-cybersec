@@ -1,0 +1,16 @@
+#!/bin/bash
+# Collector: copies Task 2 evidence (configs + state) into <dir>/B_config
+set -u
+DEST="${1:?usage: skills-export-b <dir>}/B_config"
+mkdir -p "$DEST"
+cp /etc/apache2/sites-available/skills.conf "$DEST/" 2>/dev/null
+cp -r /etc/ssh/sshd_config /etc/ssh/sshd_config.d "$DEST/" 2>/dev/null
+{ ufw status verbose; } > "$DEST/ufw-status.txt" 2>&1
+/usr/sbin/sshd -T > "$DEST/sshd-effective.txt" 2>&1
+apache2ctl configtest > "$DEST/apache-configtest.txt" 2>&1
+ss -lntp > "$DEST/listening.txt" 2>&1
+{ namei -l /srv/skills/private/report.txt; stat -c '%U %G %a %n' /srv/skills/private /srv/skills/private/*; } > "$DEST/permissions.txt" 2>&1
+systemctl is-active apache2 ssh panel > "$DEST/services.txt" 2>&1
+date -Is > "$DEST/exported-at.txt"
+chown -R "${SUDO_USER:-root}": "$(dirname "$DEST")" 2>/dev/null
+echo "Exported to $DEST"
